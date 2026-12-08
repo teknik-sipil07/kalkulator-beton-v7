@@ -332,11 +332,11 @@ function hitung() {
     '<div class="result-hero"><div class="hero-vol"><span>Volume Beton Total</span><strong>' + volTotal.toFixed(2) + ' m³</strong></div>' +
     '<div class="hero-cost"><span>Estimasi Total Biaya</span><strong>Rp ' + totalBiaya.toLocaleString('id-ID') + '</strong></div></div>' +
     '<ul class="res-list">' +
-    '<li class="res-item"><span>Semen (' + zakKg + ' kg)</span><strong>' + jmlZak + ' Zak (' + Math.round(semenKg) + ' kg)</strong></li>' +
+   '<li class="res-item"><span>Semen (' + zakKg + ' kg)</span><strong>' + jmlZak + ' Zak (' + Math.round(semenKg).toLocaleString('id-ID') + ' kg)</strong></li>' +
     '<li class="res-item"><span>Pasir Beton</span><strong>' + pasirM3 + ' m³</strong></li>' +
     '<li class="res-item"><span>Kerikil / Split</span><strong>' + splitM3 + ' m³</strong></li>' +
-    '<li class="res-item"><span>Air Kerja</span><strong>' + airLiter + ' Liter</strong></li>' +
-    (pakaiBesi ? '<li class="res-item"><span>Besi Tulangan Ø' + diaBesi + 'mm (12m)</span><strong>' + besiBatang + ' Batang (±' + besiKg + ' kg)</strong></li>' : '') +
+    '<li class="res-item"><span>Air Kerja</span><strong>' + airLiter.toLocaleString('id-ID') + ' Liter</strong></li>' +
+    (pakaiBesi ? '<li class="res-item"><span>Besi Tulangan Ø' + diaBesi + 'mm (12m)</span><strong>' + besiBatang + ' Batang (±' + besiKg.toLocaleString('id-ID') + ' kg)</strong></li>' : '') +
     (pakaiBek ? '<li class="res-item"><span>Bekisting Triplek (1.22×2.44m)</span><strong>' + jmlTriplek + ' Lembar (' + luasBekTotal + ' m²)</strong></li>' : '') +
     '<li class="res-item"><span>Opsi Ready Mix (Truk Molen)</span><strong>' + molen7 + ' Truk (7m³) / ' + molen3 + ' Mini (3m³)</strong></li>' +
     '</ul>' +
