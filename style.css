@@ -81,3 +81,22 @@ th { background: #f8fafc; color: var(--muted); font-weight: 700; }
   .card { box-shadow: none; border: 1px solid #ccc; }
   body { background: #fff; }
 }
+/* Panduan Teknis Lapangan */
+.guide-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+.guide-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.guide-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 800px) { .guide-grid-4, .guide-grid-3, .guide-grid-2 { grid-template-columns: 1fr; } }
+
+.mat-box { padding: 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.8rem; }
+.mat-semen { background: #fff7ed; border-color: #fed7aa; }
+.mat-pasir { background: #fefce8; border-color: #fef08a; }
+.mat-split { background: #f8fafc; border-color: #cbd5e1; }
+.mat-air { background: #eff6ff; border-color: #bfdbfe; }
+.mat-box h4 { font-size: 0.88rem; margin-bottom: 6px; color: var(--primary); }
+.mat-box p { margin-bottom: 3px; color: #334155; }
+
+.step-card { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 0.81rem; }
+.step-card h4 { font-size: 0.86rem; color: var(--blue); margin-bottom: 6px; }
+.step-card ul, .step-card ol { padding-left: 18px; color: #334155; }
+.step-card li { margin-bottom: 4px; }
+.warn-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.8rem; }
