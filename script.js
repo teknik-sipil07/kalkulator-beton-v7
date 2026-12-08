@@ -109,6 +109,7 @@ function initApp() {
     <button type="button" class="btn-primary" onclick="hitung()">Hitung Kebutuhan &amp; Biaya</button>
   `;
   renderRabTable();
+  renderPanduan();
   hitung();
 }
 // ==========================================
@@ -403,5 +404,78 @@ function exportCSV() {
   link.download = 'Rekap_RAB_Beton_Pro.csv';
   link.click();
 }
+// ==========================================
+// 7. PANDUAN TEKNIS & SOP LAPANGAN
+// ==========================================
+function renderPanduan() {
+  const el = document.getElementById('panel-panduan');
+  if (!el) return;
+  el.innerHTML =
+    '<div class="card">' +
+      '<div class="card-title"><span>5. Bahan-Bahan yang Diperlukan dalam Perhitungan Beton</span></div>' +
+      '<div class="guide-grid-4">' +
+        '<div class="mat-box mat-semen"><h4>Semen</h4><p><strong>Fungsi:</strong> Bahan pengikat utama</p><p><strong>Jenis:</strong> Portland Cement (PCC/OPC)</p><p><strong>Satuan:</strong> Kilogram (kg) atau Sak (40/50 kg)</p><p><strong>Penyimpanan:</strong> Tempat kering &amp; tertutup rapat</p></div>' +
+        '<div class="mat-box mat-pasir"><h4>Pasir</h4><p><strong>Fungsi:</strong> Agregat halus pengisi rongga</p><p><strong>Jenis:</strong> Pasir beton/sungai bersih</p><p><strong>Satuan:</strong> Meter kubik (m³)</p><p><strong>Syarat:</strong> Bersih, bebas lumpur &amp; organik</p></div>' +
+        '<div class="mat-box mat-split"><h4>Kerikil / Split</h4><p><strong>Fungsi:</strong> Agregat kasar pembentuk struktur</p><p><strong>Jenis:</strong> Split batu pecah/sungai</p><p><strong>Satuan:</strong> Meter kubik (m³)</p><p><strong>Ukuran:</strong> 10–20 mm atau 20–30 mm</p></div>' +
+        '<div class="mat-box mat-air"><h4>Air</h4><p><strong>Fungsi:</strong> Reaksi hidrasi dengan semen</p><p><strong>Jenis:</strong> Air bersih tawar</p><p><strong>Satuan:</strong> Liter (L)</p><p><strong>Syarat:</strong> Bersih, tidak keruh, tidak asin</p></div>' +
+      '</div>' +
+      '<div class="guide-grid-3">' +
+        '<div class="step-card"><h4>+ Admixture (Opsional)</h4><p>Bahan kimia tambahan untuk meningkatkan kualitas beton (plasticizer, retarder, accelerator).</p></div>' +
+        '<div class="step-card"><h4>+ Besi Tulangan (Opsional)</h4><p>Untuk beton bertulang guna meningkatkan kekuatan tarik struktur.</p></div>' +
+        '<div class="step-card"><h4>+ Bekisting (Opsional)</h4><p>Cetakan kayu/triplek/metal untuk membentuk beton sesuai desain.</p></div>' +
+      '</div>' +
+    '</div>' +
 
+    '<div class="card">' +
+      '<div class="card-title"><span>6. Prosedur Pencampuran &amp; Pengecoran Beton Teruji</span></div>' +
+      '<div class="guide-grid-2" style="margin-bottom:12px;">' +
+        '<div class="step-card"><h4>1. Persiapan Material (Sebelum Pencampuran)</h4><ul>' +
+          '<li><strong>Pemeriksaan Semen:</strong> Tidak menggumpal, wadah utuh, usia simpan maksimal 3 bulan.</li>' +
+          '<li><strong>Kualitas Air:</strong> Bersih tanpa minyak, garam, atau zat organik.</li>' +
+          '<li><strong>Kondisi Pasir (SSD):</strong> Jenuh kering permukaan (tidak terlalu basah/kering).</li>' +
+          '<li><strong>Kebersihan Agregat:</strong> Bebas lumpur (kandungan lumpur maks 5% pada pasir, 1% pada kerikil).</li>' +
+          '<li><strong>Suhu Material:</strong> Suhu campuran optimal 10–32°C.</li>' +
+        '</ul></div>' +
+        '<div class="step-card"><h4>2. Urutan Pencampuran Menggunakan Molen</h4><ol>' +
+          '<li><strong>Basahi Molen:</strong> Putar molen dengan sedikit air agar dinding tidak menyerap air adukan.</li>' +
+          '<li><strong>Masukkan Kerikil + 50% Air:</strong> Aduk 30 detik untuk membersihkan agregat.</li>' +
+          '<li><strong>Tambahkan Semen:</strong> Masukkan semen perlahan sambil molen berputar (30 detik).</li>' +
+          '<li><strong>Tambahkan Pasir:</strong> Masukkan pasir bertahap hingga tercampur merata.</li>' +
+          '<li><strong>Tambahkan Sisa Air (50%):</strong> Aduk hingga homogen (total waktu 3–5 menit).</li>' +
+        '</ol></div>' +
+      '</div>' +
+      '<div class="guide-grid-2">' +
+        '<div class="step-card"><h4>3. Pengujian Konsistensi Beton (Slump Test)</h4><ul>' +
+          '<li><strong>Pondasi &amp; Lantai:</strong> Nilai slump standar 5–10 cm.</li>' +
+          '<li><strong>Kolom &amp; Balok:</strong> Nilai slump standar 8–12 cm.</li>' +
+          '<li><strong>Plat Lantai:</strong> Nilai slump standar 10–15 cm.</li>' +
+          '<li><strong>Beton Pompa:</strong> Nilai slump standar 12–18 cm.</li>' +
+        '</ul></div>' +
+        '<div class="step-card"><h4>4. Pengecoran &amp; Pemadatan</h4><ul>' +
+          '<li><strong>Waktu Penggunaan:</strong> Maksimal 2 jam setelah pencampuran (ideal 30–60 menit).</li>' +
+          '<li><strong>Tinggi Penuangan:</strong> Maksimal 1,5 meter untuk mencegah segregasi (pemisahan kerikil).</li>' +
+          '<li><strong>Pemadatan Vibrator:</strong> Celupkan vertikal 5–15 detik per titik, jangan terlalu lama.</li>' +
+          '<li><strong>Pengecoran Berlapis:</strong> Cor tiap lapis 30–50 cm dan padatkan tiap lapisan.</li>' +
+        '</ul></div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="card">' +
+      '<div class="card-title"><span>7. Curing (Perawatan Beton) &amp; Tips Profesional</span></div>' +
+      '<div class="guide-grid-2" style="margin-bottom:12px;">' +
+        '<div class="step-card"><h4>Jadwal Curing Wajib &amp; Bongkar Bekisting</h4><ul>' +
+          '<li><strong>Hari 1–3 (4–6 kali/hari):</strong> Fase paling kritis, jaga beton tetap lembab terus-menerus.</li>' +
+          '<li><strong>Hari 4–7 (3–4 kali/hari):</strong> Beton mencapai ±65% kekuatan rencana.</li>' +
+          '<li><strong>Hari 8–14 (2–3 kali/hari):</strong> Beton mencapai ±85% kekuatan rencana.</li>' +
+          '<li><strong>Bongkar Bekisting:</strong> Dinding/kolom 2–3 hari; Plat &amp; balok penyangga 14–21 hari; Beban penuh 28 hari.</li>' +
+        '</ul></div>' +
+        '<div class="step-card"><h4>Metode Curing &amp; Kontrol Kualitas</h4><ul>' +
+          '<li><strong>Water Curing:</strong> Genangi air, siram berkala, atau tutup dengan karung goni basah.</li>' +
+          '<li><strong>Membrane Curing:</strong> Tutup rapat dengan lembaran plastik untuk mencegah penguapan air.</li>' +
+          '<li><strong>Kontrol Kualitas:</strong> Buat benda uji kubus (15×15×15 cm) minimal 3 buah untuk uji kuat tekan umur 7, 14, dan 28 hari.</li>' +
+        '</ul></div>' +
+      '</div>' +
+      '<div class="warn-box"><strong>Larangan Mutlak di Lapangan:</strong> JANGAN menambah air berlebihan pada adukan yang sudah jadi, jangan mencampur beton lama dengan beton baru, dan hindari pengecoran saat hujan deras tanpa pelindung.</div>' +
+    '</div>';
+}
 document.addEventListener('DOMContentLoaded', initApp);
