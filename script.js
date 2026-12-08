@@ -112,6 +112,129 @@ function initApp() {
   hitung();
 }
 // ==========================================
+// 3. PENGATUR SATUAN, BENTUK & PRESET
+// ==========================================
+function setUnit(u) {
+  if (state.unit === u) return;
+  const factor = u === 'cm' ? 100 : 0.01;
+  ['panjang', 'lebar', 'tinggi', 'diameter', 'tinggiSil'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.value) el.value = Number((parseFloat(el.value) * factor).toFixed(2));
+  });
+  state.unit = u;
+  document.getElementById('btnUnitM').classList.toggle('active', u === 'm');
+  document.getElementById('btnUnitCm').classList.toggle('active', u === 'cm');
+  const s = '(' + u + ')';
+  document.getElementById('lblP').innerText = 'Panjang ' + s;
+  document.getElementById('lblL').innerText = 'Lebar ' + s;
+  document.getElementById('lblT').innerText = 'Tinggi/Tebal ' + s;
+  document.getElementById('lblD').innerText = 'Diameter ' + s;
+  document.getElementById('lblTSil').innerText = 'Tinggi Kolom ' + s;
+  hitung();
+}
+
+function setShape(sh) {
+  state.shape = sh;
+  document.getElementById('tabKotak').classList.toggle('active', sh === 'kotak');
+  document.getElementById('tabSilinder').classList.toggle('active', sh === 'silinder');
+  document.getElementById('dimensiKotak').style.display = sh === 'kotak' ? 'grid' : 'none';
+  document.getElementById('dimensiSilinder').style.display = sh === 'silinder' ? 'grid' : 'none';
+  hitung();
+}
+
+function toggleAddons() {
+  document.getElementById('bodyBesi').style.display = document.getElementById('cekBesi').checked ? 'grid' : 'none';
+  document.getElementById('bodyBekisting').style.display = document.getElementById('cekBekisting').checked ? 'grid' : 'none';
+  hitung();
+}
+
+function applyPreset(type) {
+  setUnit('m');
+  if (type === 'dak') {
+    setShape('kotak');
+    document.getElementById('projectName').value = 'Dak Lantai Rumah';
+    document.getElementById('concreteGrade').value = 'K-225';
+    document.getElementById('panjang').value = 6;
+    document.getElementById('lebar').value = 4;
+    document.getElementById('tinggi').value = 0.12;
+    document.getElementById('qty').value = 1;
+    document.getElementById('tipeBekisting').value = 'bawah_samping';
+  } else if (type === 'sloof') {
+    setShape('kotak');
+    document.getElementById('projectName').value = 'Sloof Struktur Utama';
+    document.getElementById('concreteGrade').value = 'K-225';
+    document.getElementById('panjang').value = 20;
+    document.getElementById('lebar').value = 0.15;
+    document.getElementById('tinggi').value = 0.20;
+    document.getElementById('qty').value = 1;
+    document.getElementById('tipeBekisting').value = 'samping';
+  } else if (type === 'kolom') {
+    setShape('silinder');
+    document.getElementById('projectName').value = 'Kolom Bulat Teras';
+    document.getElementById('concreteGrade').value = 'K-250';
+    document.getElementById('diameter').value = 0.30;
+    document.getElementById('tinggiSil').value = 3;
+    document.getElementById('qty').value = 10;
+    document.getElementById('tipeBekisting').value = 'samping';
+  } else if (type === 'jalan') {
+    setShape('kotak');
+    document.getElementById('projectName').value = 'Rabat Jalan Lingkungan';
+    document.getElementById('concreteGrade').value = 'K-175';
+    document.getElementById('panjang').value = 20;
+    document.getElementById('lebar').value = 1.2;
+    document.getElementById('tinggi').value = 0.10;
+    document.getElementById('qty').value = 1;
+    document.getElementById('tipeBekisting').value = 'samping';
+  }
+  hitung();
+}
+
+// ==========================================
+// 4. DIAGRAM PENAMPANG SVG DINAMIS
+// ==========================================
+function buatDiagramSVG(shape, dims, pakaiBesi) {
+  const ns = 'http://w3.org';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 320 135');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '135');
+
+  const addEl = (tag, attrs, text) => {
+    const el = document.createElementNS(ns, tag);
+    for (let k in attrs) el.setAttribute(k, attrs[k]);
+    if (text) el.textContent = text;
+    svg.appendChild(el);
+  };
+
+  if (shape === 'kotak') {
+    addEl('polygon', { points: '65,45 195,45 235,25 105,25', fill: '#334155', stroke: '#38bdf8', 'stroke-width': '1.5' });
+    addEl('polygon', { points: '65,45 195,45 195,95 65,95', fill: '#1e293b', stroke: '#38bdf8', 'stroke-width': '1.5' });
+    addEl('polygon', { points: '195,45 235,25 235,75 195,95', fill: '#0f172a', stroke: '#38bdf8', 'stroke-width': '1.5' });
+    if (pakaiBesi) {
+      addEl('rect', { x: '73', y: '53', width: '114', height: '34', fill: 'none', stroke: '#f59e0b', 'stroke-width': '1.5', 'stroke-dasharray': '4,2' });
+      [[75,55],[130,55],[185,55],[75,85],[130,85],[185,85]].forEach(c => {
+        addEl('circle', { cx: c[0], cy: c[1], r: '3', fill: '#fbbf24' });
+      });
+    }
+    addEl('text', { x: '130', y: '114', fill: '#94a3b8', 'font-size': '11', 'text-anchor': 'middle' }, 'P: ' + dims.p + 'm');
+    addEl('text', { x: '245', y: '55', fill: '#94a3b8', 'font-size': '11' }, 'T: ' + dims.t + 'm');
+    addEl('text', { x: '225', y: '22', fill: '#94a3b8', 'font-size': '11' }, 'L: ' + dims.l + 'm');
+  } else {
+    addEl('rect', { x: '115', y: '30', width: '80', height: '75', fill: '#1e293b', stroke: '#38bdf8', 'stroke-width': '1.5' });
+    addEl('ellipse', { cx: '155', cy: '30', rx: '40', ry: '12', fill: '#334155', stroke: '#38bdf8', 'stroke-width': '1.5' });
+    addEl('path', { d: 'M115,105 A40,12 0 0,0 195,105', fill: 'none', stroke: '#38bdf8', 'stroke-width': '1.5' });
+    if (pakaiBesi) {
+      addEl('ellipse', { cx: '155', cy: '30', rx: '30', ry: '8', fill: 'none', stroke: '#f59e0b', 'stroke-width': '1.5', 'stroke-dasharray': '3,2' });
+      [[125,30],[185,30],[155,22],[155,38]].forEach(c => {
+        addEl('circle', { cx: c[0], cy: c[1], r: '2.8', fill: '#fbbf24' });
+      });
+    }
+    addEl('text', { x: '155', y: '126', fill: '#94a3b8', 'font-size': '11', 'text-anchor': 'middle' }, 'Diameter (Ø): ' + dims.d + 'm');
+    addEl('text', { x: '205', y: '72', fill: '#94a3b8', 'font-size': '11' }, 'T: ' + dims.t + 'm');
+  }
+  return svg.outerHTML;
+}
+// ==========================================
 // 5. MESIN HITUNG UTAMA & TAMPILAN HASIL
 // ==========================================
 function hitung() {
