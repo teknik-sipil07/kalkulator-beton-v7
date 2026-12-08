@@ -1,67 +1,455 @@
-// Fungsi interaktif mengganti nama label kolom berdasarkan pilihan bentuk
-function sesuaikanFormulir() {
-    const bentuk = document.getElementById("bentukBeton").value;
-    const labelLebar = document.getElementById("labelLebar");
-    const inputLebar = document.getElementById("lebar");
+// ==========================================
+// 1. DATA STANDAR SNI & REFERENSI TEKNIS
+// ==========================================
+const SNI_DATA = {
+  "K-100": { semen: 247, pasir: 0.621, split: 0.740, air: 215, ember: "1 : 3 : 3.5", curing: "3 hari penyiraman, bekisting samping boleh dilepas 24 jam." },
+  "K-175": { semen: 326, pasir: 0.543, split: 0.762, air: 215, ember: "1 : 2.5 : 3.5", curing: "5 hari penyiraman rutin, bongkar bekisting samping 2 hari." },
+  "K-225": { semen: 371, pasir: 0.498, split: 0.776, air: 215, ember: "1 : 2 : 3", curing: "7 hari penyiraman rutin, penyangga dak dilepas minimal 14–21 hari." },
+  "K-250": { semen: 384, pasir: 0.494, split: 0.770, air: 215, ember: "1 : 2 : 3", curing: "7 hari penyiraman rutin, penyangga dak dilepas minimal 21 hari." },
+  "K-300": { semen: 413, pasir: 0.486, split: 0.756, air: 215, ember: "1 : 1.8 : 2.8", curing: "7–14 hari penyiraman intensif, gunakan vibrator saat pengecoran." },
+  "K-350": { semen: 448, pasir: 0.476, split: 0.740, air: 215, ember: "1 : 1.5 : 2.5", curing: "14 hari penyiraman intensif, disarankan memakai beton Ready Mix." }
+};
 
-    if (bentuk === "silinder") {
-        labelLebar.innerText = "Diameter (meter)";
-        inputLebar.placeholder = "Masukkan diameter tiang silinder";
-    } else {
-        labelLebar.innerText = "Lebar (meter)";
-        inputLebar.placeholder = "Masukkan lebar bangunan";
-    }
+const BERAT_BESI = { 8: 0.395, 10: 0.617, 12: 0.888, 13: 1.042, 16: 1.578 };
+
+let state = {
+  unit: 'm',
+  shape: 'kotak',
+  rabList: JSON.parse(localStorage.getItem('beton_pro_rab') || '[]'),
+  lastResult: null
+};
+
+// ==========================================
+// 2. INISIALISASI TAMPILAN ANTARMUKA (UI)
+// ==========================================
+function initApp() {
+  document.getElementById('panel-input').innerHTML = `
+    <div class="card-title">
+      <span>1. Parameter & Dimensi Pengecoran</span>
+      <div class="pill-switch">
+        <button type="button" id="btnUnitM" class="active" onclick="setUnit('m')">Meter (m)</button>
+        <button type="button" id="btnUnitCm" onclick="setUnit('cm')">Sentimeter (cm)</button>
+      </div>
+    </div>
+    <div style="font-size:0.76rem;color:var(--muted);margin-bottom:6px;">Isi Cepat (Preset Standar):</div>
+    <div class="preset-group">
+      <button type="button" class="preset-btn" onclick="applyPreset('dak')">Dak Lantai (6×4m, t=12cm)</button>
+      <button type="button" class="preset-btn" onclick="applyPreset('sloof')">Sloof (15×20cm, P=20m)</button>
+      <button type="button" class="preset-btn" onclick="applyPreset('kolom')">10 Kolom Bulat (Ø30cm, T=3m)</button>
+      <button type="button" class="preset-btn" onclick="applyPreset('jalan')">Jalan Setapak (20×1.2m, t=10cm)</button>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Nama Pekerjaan / Bagian</label>
+        <input type="text" id="projectName" value="Dak Lantai 2" oninput="hitung()">
+      </div>
+      <div class="form-group">
+        <label>Mutu Beton (SNI 7394:2008)</label>
+        <select id="concreteGrade" onchange="hitung()">
+          <option value="K-100">K-100 (Lantai Kerja / Non-Struktural)</option>
+          <option value="K-175">K-175 (Struktur Ringan / Kolom Praktis)</option>
+          <option value="K-225" selected>K-225 (Struktur Umum / Rumah 2 Lantai)</option>
+          <option value="K-250">K-250 (Struktur Menengah / Dak Beton)</option>
+          <option value="K-300">K-300 (Struktur Berat / Jalan & Gedung)</option>
+          <option value="K-350">K-350 (Beton Prategang / Industri)</option>
+        </select>
+      </div>
+    </div>
+    <label>Bentuk Struktur</label>
+    <div class="shape-tabs">
+      <div class="shape-tab active" id="tabKotak" onclick="setShape('kotak')">Balok / Plat / Dak</div>
+      <div class="shape-tab" id="tabSilinder" onclick="setShape('silinder')">Kolom Bulat (Silinder)</div>
+    </div>
+    <div id="dimensiKotak" class="grid-3">
+      <div class="form-group"><label id="lblP">Panjang (m)</label><input type="number" id="panjang" value="6" step="0.01" oninput="hitung()"></div>
+      <div class="form-group"><label id="lblL">Lebar (m)</label><input type="number" id="lebar" value="4" step="0.01" oninput="hitung()"></div>
+      <div class="form-group"><label id="lblT">Tinggi/Tebal (m)</label><input type="number" id="tinggi" value="0.12" step="0.01" oninput="hitung()"></div>
+    </div>
+    <div id="dimensiSilinder" class="grid-2" style="display:none;">
+      <div class="form-group"><label id="lblD">Diameter (m)</label><input type="number" id="diameter" value="0.3" step="0.01" oninput="hitung()"></div>
+      <div class="form-group"><label id="lblTSil">Tinggi Kolom (m)</label><input type="number" id="tinggiSil" value="3" step="0.01" oninput="hitung()"></div>
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label>Jumlah Unit</label><input type="number" id="qty" value="1" min="1" oninput="hitung()"></div>
+      <div class="form-group"><label>Faktor Susut</label>
+        <select id="wastage" onchange="hitung()">
+          <option value="0">0% (Volume Murni)</option>
+          <option value="5" selected>5% (Standar Lapangan)</option>
+          <option value="10">10% (Area Sulit / Banyak Tercecer)</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Kemasan Semen</label>
+        <select id="bagWeight" onchange="hitung()">
+          <option value="50" selected>Zak 50 kg</option>
+          <option value="40">Zak 40 kg</option>
+        </select>
+      </div>
+    </div>
+    <div class="addon-box">
+      <label class="checkbox-header"><input type="checkbox" id="cekBesi" checked onchange="toggleAddons()"> Hitung Estimasi Besi Tulangan (12m)</label>
+      <div class="addon-body grid-3" id="bodyBesi">
+        <div><label>Diameter Besi</label><select id="diaBesi" onchange="hitung()"><option value="8">Ø 8 mm</option><option value="10" selected>Ø 10 mm</option><option value="12">Ø 12 mm</option><option value="13">Ø 13 mm</option><option value="16">Ø 16 mm</option></select></div>
+        <div><label>Rasio (kg/m³)</label><input type="number" id="rasioBesi" value="100" oninput="hitung()"></div>
+        <div><label>Harga / Batang</label><input type="number" id="hargaBesi" value="85000" oninput="hitung()"></div>
+      </div>
+    </div>
+    <div class="addon-box">
+      <label class="checkbox-header"><input type="checkbox" id="cekBekisting" checked onchange="toggleAddons()"> Hitung Bekisting (Triplek 1.22×2.44m)</label>
+      <div class="addon-body grid-2" id="bodyBekisting">
+        <div><label>Sisi Cetakan</label><select id="tipeBekisting" onchange="hitung()"><option value="samping">Sisi Samping Saja (Sloof/Kolom/Pinggir Dak)</option><option value="bawah_samping">Sisi Samping + Alas Bawah (Dak Lantai 2 / Balok Gantung)</option></select></div>
+        <div><label>Harga Triplek / Lembar</label><input type="number" id="hargaTriplek" value="135000" oninput="hitung()"></div>
+      </div>
+    </div>
+    <div class="card-title" style="margin-top:8px;"><span>2. Harga Satuan Material (Rp)</span></div>
+    <div class="grid-3">
+      <div class="form-group"><label>Semen / Zak</label><input type="number" id="hargaSemen" value="65000" oninput="hitung()"></div>
+      <div class="form-group"><label>Pasir / m³</label><input type="number" id="hargaPasir" value="250000" oninput="hitung()"></div>
+      <div class="form-group"><label>Split / m³</label><input type="number" id="hargaSplit" value="300000" oninput="hitung()"></div>
+    </div>
+    <button type="button" class="btn-primary" onclick="hitung()">Hitung Kebutuhan &amp; Biaya</button>
+  `;
+  renderRabTable();
+  hitung();
+}
+// ==========================================
+// 5. MESIN HITUNG UTAMA & TAMPILAN HASIL
+// ==========================================
+function hitung() {
+  const nama = document.getElementById('projectName').value || 'Pekerjaan Beton';
+  const mutu = document.getElementById('concreteGrade').value;
+  const koef = SNI_DATA[mutu];
+  const scale = state.unit === 'cm' ? 0.01 : 1;
+
+  const p = (parseFloat(document.getElementById('panjang').value) || 0) * scale;
+  const l = (parseFloat(document.getElementById('lebar').value) || 0) * scale;
+  const t = (parseFloat(document.getElementById('tinggi').value) || 0) * scale;
+  const d = (parseFloat(document.getElementById('diameter').value) || 0) * scale;
+  const tSil = (parseFloat(document.getElementById('tinggiSil').value) || 0) * scale;
+  const qty = parseInt(document.getElementById('qty').value) || 1;
+  const susut = parseFloat(document.getElementById('wastage').value) || 0;
+  const zakKg = parseInt(document.getElementById('bagWeight').value) || 50;
+
+  let volSatuan = 0;
+  let luasBekSatuan = 0;
+  const tipeBek = document.getElementById('tipeBekisting').value;
+
+  if (state.shape === 'kotak') {
+    volSatuan = p * l * t;
+    const sisiSamping = 2 * (p + l) * t;
+    const sisiBawah = p * l;
+    luasBekSatuan = tipeBek === 'bawah_samping' ? (sisiSamping + sisiBawah) : sisiSamping;
+  } else {
+    const r = d / 2;
+    volSatuan = Math.PI * r * r * tSil;
+    luasBekSatuan = Math.PI * d * tSil;
+  }
+
+  const volBersih = volSatuan * qty;
+  const volTotal = volBersih * (1 + susut / 100);
+
+  const semenKg = volTotal * koef.semen;
+  const jmlZak = Math.ceil(semenKg / zakKg);
+  const pasirM3 = Number((volTotal * koef.pasir).toFixed(2));
+  const splitM3 = Number((volTotal * koef.split).toFixed(2));
+  const airLiter = Math.ceil(volTotal * koef.air);
+
+  const pakaiBesi = document.getElementById('cekBesi').checked;
+  const diaBesi = parseInt(document.getElementById('diaBesi').value);
+  const rasioBesi = parseFloat(document.getElementById('rasioBesi').value) || 100;
+  const hargaBesi = parseFloat(document.getElementById('hargaBesi').value) || 0;
+  let besiKg = 0, besiBatang = 0, biayaBesi = 0;
+
+  if (pakaiBesi && volTotal > 0) {
+    besiKg = Math.round(volTotal * rasioBesi);
+    besiBatang = Math.ceil(besiKg / (BERAT_BESI[diaBesi] * 12));
+    biayaBesi = besiBatang * hargaBesi;
+  }
+
+  const pakaiBek = document.getElementById('cekBekisting').checked;
+  const hargaTriplek = parseFloat(document.getElementById('hargaTriplek').value) || 0;
+  const luasBekTotal = Number((luasBekSatuan * qty).toFixed(2));
+  const jmlTriplek = pakaiBek ? Math.ceil(luasBekTotal / 2.97) : 0;
+  const biayaBek = jmlTriplek * hargaTriplek;
+
+  const hSemen = parseFloat(document.getElementById('hargaSemen').value) || 0;
+  const hPasir = parseFloat(document.getElementById('hargaPasir').value) || 0;
+  const hSplit = parseFloat(document.getElementById('hargaSplit').value) || 0;
+  const totalBiaya = Math.round((jmlZak * hSemen) + (pasirM3 * hPasir) + (splitM3 * hSplit) + biayaBesi + biayaBek);
+
+  const molen7 = Math.ceil(volTotal / 7);
+  const molen3 = Math.ceil(volTotal / 3);
+
+  state.lastResult = {
+    nama, mutu, qty,
+    volTotal: Number(volTotal.toFixed(2)),
+    jmlZak, zakKg, pasirM3, splitM3,
+    besiBatang, diaBesi, jmlTriplek, totalBiaya
+  };
+
+  const teksWA = '*ESTIMASI MATERIAL BETON*\n' +
+    'Proyek: ' + nama + ' (' + qty + ' unit)\n' +
+    'Mutu: ' + mutu + ' (Susut ' + susut + '%)\n' +
+    'Volume Total: ' + volTotal.toFixed(2) + ' m3\n\n' +
+    '*Daftar Belanja:*\n' +
+    '- Semen (' + zakKg + 'kg): ' + jmlZak + ' Zak\n' +
+    '- Pasir Beton: ' + pasirM3 + ' m3\n' +
+    '- Split / Kerikil: ' + splitM3 + ' m3\n' +
+    (pakaiBesi ? '- Besi D' + diaBesi + 'mm (12m): ' + besiBatang + ' Batang\n' : '') +
+    (pakaiBek ? '- Triplek Bekisting: ' + jmlTriplek + ' Lembar\n' : '') +
+    '\n*Estimasi Total: Rp ' + totalBiaya.toLocaleString('id-ID') + '*';
+
+  const dimsSVG = { p: p.toFixed(2), l: l.toFixed(2), t: (state.shape === 'kotak' ? t : tSil).toFixed(2), d: d.toFixed(2) };
+  const svgHtml = buatDiagramSVG(state.shape, dimsSVG, pakaiBesi);
+
+  const panel = document.getElementById('panel-hasil');
+  panel.innerHTML =
+    '<div class="card-title"><span>3. Hasil Perhitungan & Blueprint</span><span style="font-size:0.8rem;color:var(--muted);">' + mutu + '</span></div>' +
+    '<div class="blueprint-box"><span class="blueprint-label">PENAMPANG 3D (' + state.shape.toUpperCase() + ')</span>' + svgHtml +
+    '<div class="blueprint-info">Volume Bersih: ' + volBersih.toFixed(2) + ' m³ | Total (+Susut): ' + volTotal.toFixed(2) + ' m³</div></div>' +
+    '<div class="result-hero"><div class="hero-vol"><span>Volume Beton Total</span><strong>' + volTotal.toFixed(2) + ' m³</strong></div>' +
+    '<div class="hero-cost"><span>Estimasi Total Biaya</span><strong>Rp ' + totalBiaya.toLocaleString('id-ID') + '</strong></div></div>' +
+    '<ul class="res-list">' +
+    '<li class="res-item"><span>Semen (' + zakKg + ' kg)</span><strong>' + jmlZak + ' Zak (' + Math.round(semenKg) + ' kg)</strong></li>' +
+    '<li class="res-item"><span>Pasir Beton</span><strong>' + pasirM3 + ' m³</strong></li>' +
+    '<li class="res-item"><span>Kerikil / Split</span><strong>' + splitM3 + ' m³</strong></li>' +
+    '<li class="res-item"><span>Air Kerja</span><strong>' + airLiter + ' Liter</strong></li>' +
+    (pakaiBesi ? '<li class="res-item"><span>Besi Tulangan Ø' + diaBesi + 'mm (12m)</span><strong>' + besiBatang + ' Batang (±' + besiKg + ' kg)</strong></li>' : '') +
+    (pakaiBek ? '<li class="res-item"><span>Bekisting Triplek (1.22×2.44m)</span><strong>' + jmlTriplek + ' Lembar (' + luasBekTotal + ' m²)</strong></li>' : '') +
+    '<li class="res-item"><span>Opsi Ready Mix (Truk Molen)</span><strong>' + molen7 + ' Truk (7m³) / ' + molen3 + ' Mini (3m³)</strong></li>' +
+    '</ul>' +
+    '<div class="info-card"><strong>Takaran Adukan Manual (Ember Cor):</strong> Perbandingan lapangan untuk ' + mutu + ' adalah <strong>' + koef.ember + '</strong> (Semen : Pasir : Split).</div>' +
+    '<div class="curing-card"><strong>Jadwal Perawatan & Bongkar:</strong> ' + koef.curing + '</div>' +
+    '<button type="button" class="btn-add-rab" onclick="tambahKeRab()">+ Simpan ke Rekapitulasi RAB Proyek</button>' +
+    '<div class="btn-group">' +
+    '<button type="button" class="btn-secondary" onclick="window.print()">Simpan / Cetak PDF</button>' +
+    '<a class="btn-wa" target="_blank" href="https://wa.me' + encodeURIComponent(teksWA) + '">Kirim ke WhatsApp</a>' +
+    '</div>';
 }
 
-// Fungsi reset data instan sekali klik
-function resetForm() {
-    document.getElementById("panjang").value = "";
-    document.getElementById("lebar").value = "";
-    document.getElementById("tinggi").value = "";
-    document.getElementById("hasilVolume").textContent = "0.000 m³";
-    document.getElementById("hasilSemen").textContent = "0 Sak";
-    document.getElementById("hasilPasir").textContent = "0.00 m³";
-    document.getElementById("hasilKerikil").textContent = "0.00 m³";
+// ==========================================
+// 6. REKAPITULASI MULTI-ITEM RAB & EKSPOR CSV
+// ==========================================
+function tambahKeRab() {
+  if (!state.lastResult || state.lastResult.volTotal <= 0) return;
+  state.rabList.push(Object.assign({ id: Date.now() }, state.lastResult));
+  localStorage.setItem('beton_pro_rab', JSON.stringify(state.rabList));
+  renderRabTable();
 }
 
-// Fungsi Utama Perhitungan Rumus Matematika & Material SNI
-function hitungvolume() {
-    const panjang = parseFloat(document.getElementById("panjang").value) || 0;
-    const lebar = parseFloat(document.getElementById("lebar").value) || 0;
-    const tinggi = parseFloat(document.getElementById("tinggi").value) || 0;
-    const bentuk = document.getElementById("bentukBeton").value;
-    const tipeSemen = parseFloat(document.getElementById("kemasanSemen").value);
-
-    let volume = 0;
-
-    // 1. Kalkulasi Kubikasi Dasar
-    if (bentuk === "balok" || bentuk === "plat") {
-        volume = panjang * lebar * tinggi;
-    } else if (bentuk === "silinder") {
-        const radius = lebar / 2;
-        volume = Math.PI * radius * radius * tinggi;
-    }
-
-    // Tampilkan Volume Beton Kasar
-    document.getElementById("hasilVolume").textContent = volume.toFixed(3) + " m³";
-
-    // 2. Kalkulasi Koefisien Material Berdasarkan Standar Mutu K-225 KemenPUPR / SNI
-    // Per 1 m³ beton K-225 dibutuhkan: Semen = 371 kg, Pasir = 698 kg (±0.5 m³), Kerikil = 1047 kg (±0.77 m³)
-    let totalBeratSemen = volume * 371; 
-    let totalVolumePasir = volume * 0.52;
-    let totalVolumeKerikil = volume * 0.78;
-
-    // Konversi Berat Semen (Kg) ke bentuk satuan Jumlah Sak Komersial di Toko
-    let jumlahSakSemen = Math.ceil(totalBeratSemen / tipeSemen);
-
-    // 3. Render Pembaruan Data ke Layar Komputer secara Real-time
-    if(volume > 0) {
-        document.getElementById("hasilSemen").textContent = jumlahSakSemen + " Sak (" + tipeSemen + "kg)";
-        document.getElementById("hasilPasir").textContent = totalVolumePasir.toFixed(2) + " m³";
-        document.getElementById("hasilKerikil").textContent = totalVolumeKerikil.toFixed(2) + " m³";
-    } else {
-        document.getElementById("hasilSemen").textContent = "0 Sak";
-        document.getElementById("hasilPasir").textContent = "0.00 m³";
-        document.getElementById("hasilKerikil").textContent = "0.00 m³";
-    }
+function hapusRab(id) {
+  state.rabList = state.rabList.filter(item => item.id !== id);
+  localStorage.setItem('beton_pro_rab', JSON.stringify(state.rabList));
+  renderRabTable();
 }
+
+function renderRabTable() {
+  const box = document.getElementById('panel-rab');
+  if (!state.rabList.length) {
+    box.innerHTML = '<div class="card-title"><span>4. Rekapitulasi RAB Multi-Item Proyek</span></div><p style="font-size:0.85rem;color:var(--muted);">Belum ada item disimpan. Klik tombol <strong>+ Simpan ke Rekapitulasi RAB Proyek</strong> untuk menggabungkan beberapa bagian bangunan (misal: Pondasi + Sloof + Kolom + Dak).</p>';
+    return;
+  }
+  let totVol = 0, totZak = 0, totPasir = 0, totSplit = 0, totBiaya = 0;
+  let rows = '';
+  state.rabList.forEach(item => {
+    totVol += item.volTotal; totZak += item.jmlZak;
+    totPasir += item.pasirM3; totSplit += item.splitM3; totBiaya += item.totalBiaya;
+    rows += '<tr><td><strong>' + item.nama + '</strong><br><small>' + item.mutu + ' (' + item.qty + ' unit)</small></td>' +
+      '<td>' + item.volTotal.toFixed(2) + ' m³</td>' +
+      '<td>' + item.jmlZak + ' Zak</td>' +
+      '<td>' + item.pasirM3 + ' / ' + item.splitM3 + ' m³</td>' +
+      '<td>Rp ' + item.totalBiaya.toLocaleString('id-ID') + '</td>' +
+      '<td><button class="btn-del" onclick="hapusRab(' + item.id + ')">Hapus</button></td></tr>';
+  });
+  box.innerHTML =
+    '<div class="card-title"><span>4. Rekapitulasi RAB Multi-Item Proyek</span>' +
+    '<button type="button" class="btn-csv" onclick="exportCSV()">Unduh Excel (.CSV)</button></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>Pekerjaan</th><th>Volume</th><th>Semen</th><th>Pasir / Split</th><th>Subtotal</th><th>Aksi</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody>' +
+    '<tfoot><tr style="background:#f8fafc;font-weight:700;"><td>TOTAL PROYEK</td><td>' + totVol.toFixed(2) + ' m³</td><td>' + totZak + ' Zak</td>' +
+    '<td>' + totPasir.toFixed(2) + ' / ' + totSplit.toFixed(2) + ' m³</td><td style="color:var(--success);">Rp ' + totBiaya.toLocaleString('id-ID') + '</td><td></td></tr></tfoot></table></div>';
+}
+
+function exportCSV() {
+  let csv = 'Pekerjaan,Mutu,Unit,Volume (m3),Semen (Zak),Pasir (m3),Split (m3),Besi (Batang),Triplek (Lembar),Estimasi Biaya (Rp)\n';
+  state.rabList.forEach(r => {
+    csv += '"' + r.nama + '",' + r.mutu + ',' + r.qty + ',' + r.volTotal + ',' + r.jmlZak + ',' + r.pasirM3 + ',' + r.splitM3 + ',' + r.besiBatang + ',' + r.jmlTriplek + ',' + r.totalBiaya + '\n';
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'Rekap_RAB_Beton_Pro.csv';
+  link.click();
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
+// ==========================================
+// 5. MESIN HITUNG UTAMA & TAMPILAN HASIL
+// ==========================================
+function hitung() {
+  const nama = document.getElementById('projectName').value || 'Pekerjaan Beton';
+  const mutu = document.getElementById('concreteGrade').value;
+  const koef = SNI_DATA[mutu];
+  const scale = state.unit === 'cm' ? 0.01 : 1;
+
+  const p = (parseFloat(document.getElementById('panjang').value) || 0) * scale;
+  const l = (parseFloat(document.getElementById('lebar').value) || 0) * scale;
+  const t = (parseFloat(document.getElementById('tinggi').value) || 0) * scale;
+  const d = (parseFloat(document.getElementById('diameter').value) || 0) * scale;
+  const tSil = (parseFloat(document.getElementById('tinggiSil').value) || 0) * scale;
+  const qty = parseInt(document.getElementById('qty').value) || 1;
+  const susut = parseFloat(document.getElementById('wastage').value) || 0;
+  const zakKg = parseInt(document.getElementById('bagWeight').value) || 50;
+
+  let volSatuan = 0;
+  let luasBekSatuan = 0;
+  const tipeBek = document.getElementById('tipeBekisting').value;
+
+  if (state.shape === 'kotak') {
+    volSatuan = p * l * t;
+    const sisiSamping = 2 * (p + l) * t;
+    const sisiBawah = p * l;
+    luasBekSatuan = tipeBek === 'bawah_samping' ? (sisiSamping + sisiBawah) : sisiSamping;
+  } else {
+    const r = d / 2;
+    volSatuan = Math.PI * r * r * tSil;
+    luasBekSatuan = Math.PI * d * tSil;
+  }
+
+  const volBersih = volSatuan * qty;
+  const volTotal = volBersih * (1 + susut / 100);
+
+  const semenKg = volTotal * koef.semen;
+  const jmlZak = Math.ceil(semenKg / zakKg);
+  const pasirM3 = Number((volTotal * koef.pasir).toFixed(2));
+  const splitM3 = Number((volTotal * koef.split).toFixed(2));
+  const airLiter = Math.ceil(volTotal * koef.air);
+
+  const pakaiBesi = document.getElementById('cekBesi').checked;
+  const diaBesi = parseInt(document.getElementById('diaBesi').value);
+  const rasioBesi = parseFloat(document.getElementById('rasioBesi').value) || 100;
+  const hargaBesi = parseFloat(document.getElementById('hargaBesi').value) || 0;
+  let besiKg = 0, besiBatang = 0, biayaBesi = 0;
+
+  if (pakaiBesi && volTotal > 0) {
+    besiKg = Math.round(volTotal * rasioBesi);
+    besiBatang = Math.ceil(besiKg / (BERAT_BESI[diaBesi] * 12));
+    biayaBesi = besiBatang * hargaBesi;
+  }
+
+  const pakaiBek = document.getElementById('cekBekisting').checked;
+  const hargaTriplek = parseFloat(document.getElementById('hargaTriplek').value) || 0;
+  const luasBekTotal = Number((luasBekSatuan * qty).toFixed(2));
+  const jmlTriplek = pakaiBek ? Math.ceil(luasBekTotal / 2.97) : 0;
+  const biayaBek = jmlTriplek * hargaTriplek;
+
+  const hSemen = parseFloat(document.getElementById('hargaSemen').value) || 0;
+  const hPasir = parseFloat(document.getElementById('hargaPasir').value) || 0;
+  const hSplit = parseFloat(document.getElementById('hargaSplit').value) || 0;
+  const totalBiaya = Math.round((jmlZak * hSemen) + (pasirM3 * hPasir) + (splitM3 * hSplit) + biayaBesi + biayaBek);
+
+  const molen7 = Math.ceil(volTotal / 7);
+  const molen3 = Math.ceil(volTotal / 3);
+
+  state.lastResult = {
+    nama, mutu, qty,
+    volTotal: Number(volTotal.toFixed(2)),
+    jmlZak, zakKg, pasirM3, splitM3,
+    besiBatang, diaBesi, jmlTriplek, totalBiaya
+  };
+
+  const teksWA = '*ESTIMASI MATERIAL BETON*\n' +
+    'Proyek: ' + nama + ' (' + qty + ' unit)\n' +
+    'Mutu: ' + mutu + ' (Susut ' + susut + '%)\n' +
+    'Volume Total: ' + volTotal.toFixed(2) + ' m3\n\n' +
+    '*Daftar Belanja:*\n' +
+    '- Semen (' + zakKg + 'kg): ' + jmlZak + ' Zak\n' +
+    '- Pasir Beton: ' + pasirM3 + ' m3\n' +
+    '- Split / Kerikil: ' + splitM3 + ' m3\n' +
+    (pakaiBesi ? '- Besi D' + diaBesi + 'mm (12m): ' + besiBatang + ' Batang\n' : '') +
+    (pakaiBek ? '- Triplek Bekisting: ' + jmlTriplek + ' Lembar\n' : '') +
+    '\n*Estimasi Total: Rp ' + totalBiaya.toLocaleString('id-ID') + '*';
+
+  const dimsSVG = { p: p.toFixed(2), l: l.toFixed(2), t: (state.shape === 'kotak' ? t : tSil).toFixed(2), d: d.toFixed(2) };
+  const svgHtml = buatDiagramSVG(state.shape, dimsSVG, pakaiBesi);
+
+  const panel = document.getElementById('panel-hasil');
+  panel.innerHTML =
+    '<div class="card-title"><span>3. Hasil Perhitungan & Blueprint</span><span style="font-size:0.8rem;color:var(--muted);">' + mutu + '</span></div>' +
+    '<div class="blueprint-box"><span class="blueprint-label">PENAMPANG 3D (' + state.shape.toUpperCase() + ')</span>' + svgHtml +
+    '<div class="blueprint-info">Volume Bersih: ' + volBersih.toFixed(2) + ' m³ | Total (+Susut): ' + volTotal.toFixed(2) + ' m³</div></div>' +
+    '<div class="result-hero"><div class="hero-vol"><span>Volume Beton Total</span><strong>' + volTotal.toFixed(2) + ' m³</strong></div>' +
+    '<div class="hero-cost"><span>Estimasi Total Biaya</span><strong>Rp ' + totalBiaya.toLocaleString('id-ID') + '</strong></div></div>' +
+    '<ul class="res-list">' +
+    '<li class="res-item"><span>Semen (' + zakKg + ' kg)</span><strong>' + jmlZak + ' Zak (' + Math.round(semenKg) + ' kg)</strong></li>' +
+    '<li class="res-item"><span>Pasir Beton</span><strong>' + pasirM3 + ' m³</strong></li>' +
+    '<li class="res-item"><span>Kerikil / Split</span><strong>' + splitM3 + ' m³</strong></li>' +
+    '<li class="res-item"><span>Air Kerja</span><strong>' + airLiter + ' Liter</strong></li>' +
+    (pakaiBesi ? '<li class="res-item"><span>Besi Tulangan Ø' + diaBesi + 'mm (12m)</span><strong>' + besiBatang + ' Batang (±' + besiKg + ' kg)</strong></li>' : '') +
+    (pakaiBek ? '<li class="res-item"><span>Bekisting Triplek (1.22×2.44m)</span><strong>' + jmlTriplek + ' Lembar (' + luasBekTotal + ' m²)</strong></li>' : '') +
+    '<li class="res-item"><span>Opsi Ready Mix (Truk Molen)</span><strong>' + molen7 + ' Truk (7m³) / ' + molen3 + ' Mini (3m³)</strong></li>' +
+    '</ul>' +
+    '<div class="info-card"><strong>Takaran Adukan Manual (Ember Cor):</strong> Perbandingan lapangan untuk ' + mutu + ' adalah <strong>' + koef.ember + '</strong> (Semen : Pasir : Split).</div>' +
+    '<div class="curing-card"><strong>Jadwal Perawatan & Bongkar:</strong> ' + koef.curing + '</div>' +
+    '<button type="button" class="btn-add-rab" onclick="tambahKeRab()">+ Simpan ke Rekapitulasi RAB Proyek</button>' +
+    '<div class="btn-group">' +
+    '<button type="button" class="btn-secondary" onclick="window.print()">Simpan / Cetak PDF</button>' +
+    '<a class="btn-wa" target="_blank" href="https://wa.me' + encodeURIComponent(teksWA) + '">Kirim ke WhatsApp</a>' +
+    '</div>';
+}
+
+// ==========================================
+// 6. REKAPITULASI MULTI-ITEM RAB & EKSPOR CSV
+// ==========================================
+function tambahKeRab() {
+  if (!state.lastResult || state.lastResult.volTotal <= 0) return;
+  state.rabList.push(Object.assign({ id: Date.now() }, state.lastResult));
+  localStorage.setItem('beton_pro_rab', JSON.stringify(state.rabList));
+  renderRabTable();
+}
+
+function hapusRab(id) {
+  state.rabList = state.rabList.filter(item => item.id !== id);
+  localStorage.setItem('beton_pro_rab', JSON.stringify(state.rabList));
+  renderRabTable();
+}
+
+function renderRabTable() {
+  const box = document.getElementById('panel-rab');
+  if (!state.rabList.length) {
+    box.innerHTML = '<div class="card-title"><span>4. Rekapitulasi RAB Multi-Item Proyek</span></div><p style="font-size:0.85rem;color:var(--muted);">Belum ada item disimpan. Klik tombol <strong>+ Simpan ke Rekapitulasi RAB Proyek</strong> untuk menggabungkan beberapa bagian bangunan (misal: Pondasi + Sloof + Kolom + Dak).</p>';
+    return;
+  }
+  let totVol = 0, totZak = 0, totPasir = 0, totSplit = 0, totBiaya = 0;
+  let rows = '';
+  state.rabList.forEach(item => {
+    totVol += item.volTotal; totZak += item.jmlZak;
+    totPasir += item.pasirM3; totSplit += item.splitM3; totBiaya += item.totalBiaya;
+    rows += '<tr><td><strong>' + item.nama + '</strong><br><small>' + item.mutu + ' (' + item.qty + ' unit)</small></td>' +
+      '<td>' + item.volTotal.toFixed(2) + ' m³</td>' +
+      '<td>' + item.jmlZak + ' Zak</td>' +
+      '<td>' + item.pasirM3 + ' / ' + item.splitM3 + ' m³</td>' +
+      '<td>Rp ' + item.totalBiaya.toLocaleString('id-ID') + '</td>' +
+      '<td><button class="btn-del" onclick="hapusRab(' + item.id + ')">Hapus</button></td></tr>';
+  });
+  box.innerHTML =
+    '<div class="card-title"><span>4. Rekapitulasi RAB Multi-Item Proyek</span>' +
+    '<button type="button" class="btn-csv" onclick="exportCSV()">Unduh Excel (.CSV)</button></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>Pekerjaan</th><th>Volume</th><th>Semen</th><th>Pasir / Split</th><th>Subtotal</th><th>Aksi</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody>' +
+    '<tfoot><tr style="background:#f8fafc;font-weight:700;"><td>TOTAL PROYEK</td><td>' + totVol.toFixed(2) + ' m³</td><td>' + totZak + ' Zak</td>' +
+    '<td>' + totPasir.toFixed(2) + ' / ' + totSplit.toFixed(2) + ' m³</td><td style="color:var(--success);">Rp ' + totBiaya.toLocaleString('id-ID') + '</td><td></td></tr></tfoot></table></div>';
+}
+
+function exportCSV() {
+  let csv = 'Pekerjaan,Mutu,Unit,Volume (m3),Semen (Zak),Pasir (m3),Split (m3),Besi (Batang),Triplek (Lembar),Estimasi Biaya (Rp)\n';
+  state.rabList.forEach(r => {
+    csv += '"' + r.nama + '",' + r.mutu + ',' + r.qty + ',' + r.volTotal + ',' + r.jmlZak + ',' + r.pasirM3 + ',' + r.splitM3 + ',' + r.besiBatang + ',' + r.jmlTriplek + ',' + r.totalBiaya + '\n';
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'Rekap_RAB_Beton_Pro.csv';
+  link.click();
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
